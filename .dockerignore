@@ -1,0 +1,3 @@
+# The image only needs the dependency list; source code is mounted at run time.
+*
+!requirements.txt

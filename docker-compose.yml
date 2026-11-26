@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: dbt-analytics
+    working_dir: /app
+    volumes:
+      - ./ingest:/app/ingest
+      - ./dbt:/app/dbt
+      - data:/data
+
+volumes:
+  data:
