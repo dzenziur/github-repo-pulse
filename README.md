@@ -23,15 +23,32 @@ cd dbt-analytics
 make help      # list available commands
 make build     # build the Docker image
 make shell     # open a shell in the container
+make load      # download GH Archive files and load them into DuckDB
 ```
 
 All project commands run through the `Makefile`. Python, dbt and DuckDB are installed in the image
 only; nothing is installed on the host. Data lives in a Docker volume (`/data` in the container).
 
+## Data
+
+The source is [GH Archive](https://www.gharchive.org/): hourly dumps of public GitHub events. The
+loader downloads the files at run time (they are not stored in the repository) and loads push, pull
+request and watch events into `raw.gh_events` in `/data/warehouse.duckdb`.
+
+The window is a parameter (UTC). The default is 6 hours starting 2026-01-15 12:00:
+
+```bash
+make load START=2026-01-15-12 HOURS=6
+```
+
+Downloaded files are cached in the volume and not fetched again; re-running a load replaces the
+rows of each file instead of duplicating them.
+
 ## Project structure
 
 ```
-ingest/              Python loader
+ingest/
+  load.py            downloads GH Archive files, loads raw.gh_events
 dbt/                 dbt project
 Dockerfile           image: Python 3.13 + pinned dependencies
 docker-compose.yml   service, bind-mounted code, data volume

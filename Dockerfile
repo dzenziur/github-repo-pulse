@@ -12,7 +12,6 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 # Source code is bind-mounted at run time (see docker-compose.yml);
-# downloaded files and the DuckDB database live in the /data volume.
-VOLUME /data
-
+# downloaded files and the DuckDB database live in the /data volume,
+# which docker-compose.yml mounts at $DATA_DIR.
 CMD ["bash"]
