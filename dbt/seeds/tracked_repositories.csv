@@ -1,0 +1,13 @@
+repo_id,repo_name,category
+2325298,torvalds/linux,operating-system
+41881900,microsoft/vscode,editor
+20580498,kubernetes/kubernetes,container-orchestration
+81598961,python/cpython,programming-language
+724712,rust-lang/rust,programming-language
+23096959,golang/go,programming-language
+65600975,pytorch/pytorch,machine-learning
+12888993,home-assistant/core,home-automation
+4542716,NixOS/nixpkgs,package-collection
+33884891,apache/airflow,data-orchestration
+138754790,duckdb/duckdb,database
+70107786,vercel/next.js,web-framework

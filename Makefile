@@ -31,7 +31,7 @@ test:
 	docker compose run --rm app python -m pytest tests
 
 dbt-build:
-	docker compose run --rm app dbt build
+	docker compose run --rm app sh -c "dbt deps && dbt build"
 
 dbt:
 	docker compose run --rm app dbt $(ARGS)

@@ -1,0 +1,4 @@
+event_type,event_group,description
+PushEvent,code,Commits pushed to a branch or tag
+PullRequestEvent,collaboration,An action on a pull request such as opened or merged
+WatchEvent,attention,A user starred a repository

@@ -96,6 +96,8 @@ models:
         description: Branch the pull request comes from.
       - name: base_ref
         description: Branch the pull request targets.
+      - name: _loaded_at
+        description: When the event was loaded into DuckDB.
 
   - name: stg_gh__watch_events
     description: Star events.

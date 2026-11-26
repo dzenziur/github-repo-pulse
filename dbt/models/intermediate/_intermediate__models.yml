@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: int_gh__events_enriched
+    description: Every event with hour and date buckets, a tracked-repository flag and a bot flag.
+    columns:
+      - name: event_id
+        description: GitHub event id.
+        data_tests:
+          - unique
+          - not_null
+      - name: event_type
+        description: Event type.
+      - name: actor_id
+        description: Id of the user who triggered the event.
+      - name: repo_id
+        description: Id of the repository the event belongs to.
+      - name: created_at
+        description: When the event happened, UTC.
+      - name: event_hour
+        description: Hour the event falls in (start of the hour).
+      - name: event_date
+        description: Calendar date of the event, UTC.
+      - name: is_tracked_repo
+        description: True when the repository is in the tracked_repositories seed.
+      - name: is_bot_actor
+        description: True when the actor login ends with [bot]. Other automation is not detected.
+      - name: _loaded_at
+        description: When the event was loaded into DuckDB.
+
+  - name: int_gh__pull_request_lifecycle
+    description: One row per pull request, built from its events. Timestamps come from the event that carries each action; a pull request opened before the loaded window has no opened_at.
+    columns:
+      - name: pull_request_id
+        description: GitHub pull request id.
+        data_tests:
+          - unique
+          - not_null
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - not_null
+      - name: pull_request_number
+        description: Number within the repository.
+      - name: first_event_at
+        description: First event seen for the pull request.
+      - name: last_event_at
+        description: Last event seen for the pull request.
+      - name: opened_at
+        description: Time of the opened event. Null when it happened before the window.
+      - name: merged_at
+        description: Time of the merged event.
+      - name: closed_at
+        description: Time of the first closed event (a merged pull request has none).
+      - name: reopened_count
+        description: Number of reopened events.
+      - name: labeled_count
+        description: Number of labeled events.
+      - name: event_count
+        description: Number of events seen.
+      - name: is_opened_in_window
+        description: True when the opened event is in the loaded data.
+      - name: state
+        description: merged, closed or open at the end of the loaded window; unknown when only labels or assignments were seen.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [merged, closed, open, unknown]
+      - name: hours_to_merge
+        description: Hours between opened and merged. Null unless both events are in the window.
+      - name: last_loaded_at
+        description: Latest load time among the pull request events.

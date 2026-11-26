@@ -1,0 +1,30 @@
+version: 2
+
+seeds:
+  - name: tracked_repositories
+    description: Repositories that are marked as tracked in the models. Picked by hand; `repo_id` is the stable key, `repo_name` is the name when the list was made.
+    columns:
+      - name: repo_id
+        description: GitHub repository id.
+        data_tests:
+          - unique
+          - not_null
+      - name: repo_name
+        description: Repository name (owner/name) when the list was made.
+      - name: category
+        description: What kind of project the repository is.
+        data_tests:
+          - not_null
+
+  - name: event_types
+    description: Lookup for the event types that are loaded.
+    columns:
+      - name: event_type
+        description: GH Archive event type.
+        data_tests:
+          - unique
+          - not_null
+      - name: event_group
+        description: Broad group the event type belongs to.
+      - name: description
+        description: What the event means.

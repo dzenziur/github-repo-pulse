@@ -10,6 +10,7 @@ select
     {{ json_field('payload', 'pull_request.id', 'bigint') }} as pull_request_id,
     {{ json_field('payload', 'number', 'integer') }} as pull_request_number,
     {{ json_field('payload', 'pull_request.head.ref') }} as head_ref,
-    {{ json_field('payload', 'pull_request.base.ref') }} as base_ref
+    {{ json_field('payload', 'pull_request.base.ref') }} as base_ref,
+    _loaded_at
 from {{ ref('stg_gh__events') }}
 where event_type = 'PullRequestEvent'

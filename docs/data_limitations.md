@@ -35,7 +35,19 @@ Observed pull request actions: `opened`, `closed`, `merged` (its own action, not
 - Event ids are strings; within the loaded window they are unique per event.
 - Repository and user names can change. The numeric ids in `repo.id` and `actor.id` are the stable
   keys; names are attributes.
-- A bot account is an actor like any other; nothing in the data separates bots from people.
+- The data has no bot flag. The models treat a login ending in `[bot]` as a bot, which is
+  GitHub's naming for app accounts. Other automation (scripts running under a normal user, spam
+  accounts) is not detected. In the default window such logins are under 1% of actors but about a
+  quarter of all events.
+
+## Pull request lifecycle
+
+- A pull request is only seen through the events in the loaded window. One opened earlier has no
+  `opened` event, so its opening time and its time to merge are unknown. In the default window,
+  about 16% of the merged pull requests (2,245 of 13,822) have a duration.
+- Pull requests that show only labels or assignments have no state-changing event. They are
+  reported as `unknown` (about 17% in the default window) instead of being guessed as open.
+- `state` describes the end of the loaded window, not the current state on GitHub.
 
 ## Licensing
 
