@@ -1,0 +1,128 @@
+version: 2
+
+models:
+  - name: fct_events
+    description: One row per event. Incremental on _loaded_at with delete+insert on event_id.
+    columns:
+      - name: event_id
+        description: GitHub event id.
+        data_tests:
+          - unique
+          - not_null
+      - name: event_type
+        description: Event type.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_event_type')
+                field: event_type
+      - name: actor_id
+        description: Id of the user who triggered the event.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_actor')
+                field: actor_id
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_repo')
+                field: repo_id
+      - name: created_at
+        description: When the event happened, UTC.
+      - name: event_hour
+        description: Start of the hour the event falls in.
+      - name: event_date
+        description: Calendar date of the event.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: is_tracked_repo
+        description: True when the repository is in the tracked_repositories seed.
+      - name: is_bot_actor
+        description: True when the actor login ends with [bot].
+      - name: _loaded_at
+        description: When the event was loaded into DuckDB; the incremental watermark.
+
+  - name: fct_pull_requests
+    description: One row per pull request, updated as new events arrive. Incremental with merge on pull_request_id.
+    columns:
+      - name: pull_request_id
+        description: GitHub pull request id.
+        data_tests:
+          - unique
+          - not_null
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_repo')
+                field: repo_id
+      - name: pull_request_number
+        description: Number within the repository.
+      - name: first_event_at
+        description: First event seen for the pull request.
+      - name: last_event_at
+        description: Last event seen for the pull request.
+      - name: opened_at
+        description: Time of the opened event. Null when it happened before the window.
+      - name: merged_at
+        description: Time of the merged event.
+      - name: closed_at
+        description: Time of the first closed event.
+      - name: reopened_count
+        description: Number of reopened events.
+      - name: labeled_count
+        description: Number of labeled events.
+      - name: event_count
+        description: Number of events seen.
+      - name: is_opened_in_window
+        description: True when the opened event is in the loaded data.
+      - name: state
+        description: merged, closed or open at the end of the loaded window; unknown when only labels or assignments were seen.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [merged, closed, open, unknown]
+      - name: hours_to_merge
+        description: Hours between opened and merged. Null unless both events are in the window.
+      - name: last_loaded_at
+        description: Latest load time among the pull request events; the incremental watermark.
+
+  - name: fct_repo_activity_hourly
+    description: Activity per repository and hour, for pairs with at least one event.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [repo_id, event_hour]
+    columns:
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_repo')
+                field: repo_id
+      - name: event_hour
+        description: Start of the hour.
+        data_tests:
+          - not_null
+      - name: total_events
+        description: All events in the hour.
+      - name: push_events
+        description: Push events.
+      - name: pull_request_events
+        description: Pull request events (every action).
+      - name: star_events
+        description: Star events.
+      - name: distinct_actors
+        description: Different actors with an event in the hour.
+      - name: bot_events
+        description: Events by accounts whose login ends with [bot].

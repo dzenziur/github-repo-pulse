@@ -25,7 +25,7 @@ make build     # build the Docker image
 make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
 make test      # run the Python tests
-make dbt-build # run and test all dbt models
+make dbt-build # install dbt packages, then run and test all dbt models
 ```
 
 All project commands run through the `Makefile`. Python, dbt and DuckDB are installed in the image
@@ -54,10 +54,21 @@ The dbt project lives in `dbt/` and reads `raw.gh_events`. Any dbt command can b
 
 | Layer | Schema | Models |
 |---|---|---|
+| Seeds | `seeds` | `tracked_repositories`, `event_types` |
 | Staging | `staging` | `stg_gh__events` (typed, deduplicated), `stg_gh__push_events`, `stg_gh__pull_request_events`, `stg_gh__watch_events` |
+| Intermediate | `intermediate` | `int_gh__events_enriched`, `int_gh__pull_request_lifecycle` |
+| Dimensions | `marts` | `dim_repo`, `dim_actor`, `dim_date`, `dim_event_type` |
+| Facts | `marts` | `fct_events` (incremental, delete+insert), `fct_pull_requests` (incremental, merge), `fct_repo_activity_hourly` |
+| Reporting | `marts` | `rpt_repo_attention_hourly`, `rpt_pr_health`, `rpt_activity_concentration` |
 
-Staging models are views. JSON fields are extracted by the `json_field` macro, and the staging
-models carry unique, not-null, accepted-values and relationship tests.
+Staging and intermediate models are views; dimensions, `fct_repo_activity_hourly` and reporting
+models are tables. JSON fields are extracted by the `json_field` macro. The pull request
+lifecycle is derived from event timestamps with window functions, because the source has no
+merge time. Every model has column descriptions and tests (unique, not null, accepted values,
+relationships, unique combinations from `dbt_utils`).
+
+The two incremental facts read only rows loaded since the last run (`_loaded_at` watermark), so
+`make dbt-build` after a new `make load` does not reprocess old data.
 
 ## Project structure
 
@@ -65,8 +76,14 @@ models carry unique, not-null, accepted-values and relationship tests.
 ingest/
   load.py            downloads GH Archive files, loads raw.gh_events
 dbt/
-  models/staging/    staging models, sources and tests
+  models/
+    staging/         source declaration and staging models
+    intermediate/    events enriched, pull request lifecycle
+    marts/core/      dimensions and facts
+    marts/reporting/ reporting tables
+  seeds/             small reference CSV files
   macros/            json_field, generate_schema_name
+  packages.yml       dbt packages (dbt_utils), pinned by package-lock.yml
   dbt_project.yml    project configuration
   profiles.yml       connection to the DuckDB file (no credentials)
 tests/               pytest tests for the loader

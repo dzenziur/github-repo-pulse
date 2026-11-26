@@ -1,0 +1,79 @@
+version: 2
+
+models:
+  - name: rpt_repo_attention_hourly
+    description: The top repositories by stars in each hour, with rank and rank change against the previous hour. The size of the top is set by var top_n.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_hour, repo_id]
+    columns:
+      - name: event_hour
+        description: Start of the hour.
+        data_tests:
+          - not_null
+      - name: star_rank
+        description: Rank by stars in that hour (1 is the most starred). Ties share a rank.
+        data_tests:
+          - not_null
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - not_null
+      - name: repo_name
+        description: Latest repository name seen.
+      - name: is_tracked
+        description: True when the repository is in the tracked_repositories seed.
+      - name: star_events
+        description: Stars received in the hour.
+      - name: rank_change
+        description: Places moved up since the previous hour (negative means down). Null when the repository had no stars in the previous hour.
+
+  - name: rpt_pr_health
+    description: Pull request outcomes per repository. Repositories with fewer than var min_pull_requests pull requests are left out.
+    columns:
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - unique
+          - not_null
+      - name: repo_name
+        description: Latest repository name seen.
+      - name: is_tracked
+        description: True when the repository is in the tracked_repositories seed.
+      - name: pull_requests
+        description: Pull requests seen in the window.
+      - name: merged
+        description: Pull requests merged.
+      - name: closed_unmerged
+        description: Pull requests closed without merging.
+      - name: still_open
+        description: Pull requests open at the end of the window.
+      - name: merge_rate
+        description: merged / (merged + closed_unmerged). Null when none of them is resolved.
+      - name: median_hours_to_merge
+        description: Median hours from opened to merged, for pull requests opened and merged inside the window.
+
+  - name: rpt_activity_concentration
+    description: Share of all events of a type that comes from the 10, 100 and 1000 busiest repositories.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_type, top_n]
+    columns:
+      - name: event_type
+        description: Event type.
+        data_tests:
+          - not_null
+      - name: top_n
+        description: Size of the group of busiest repositories.
+        data_tests:
+          - not_null
+      - name: events_in_top
+        description: Events of this type in those repositories.
+      - name: total_events
+        description: All events of this type.
+      - name: share_of_events
+        description: events_in_top / total_events.
+        data_tests:
+          - not_null
