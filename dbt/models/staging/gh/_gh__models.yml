@@ -34,6 +34,7 @@ models:
         description: When the event happened, UTC.
         data_tests:
           - not_null
+          - hour_completeness
       - name: _source_file
         description: Hourly archive file the event came from.
       - name: _loaded_at

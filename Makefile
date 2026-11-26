@@ -2,7 +2,7 @@
 # New targets go under the matching section and get a line in `help`.
 
 .DEFAULT_GOAL := help
-.PHONY: help build shell load test dbt dbt-build
+.PHONY: help build shell load test dbt dbt-build demo-failures
 
 # Loader window (UTC): first hour as YYYY-MM-DD-H and number of hours.
 START ?= 2026-01-15-12
@@ -17,6 +17,7 @@ help:
 	@echo make test  - run the Python tests
 	@echo make dbt-build - run and test all dbt models
 	@echo make dbt ARGS="..." - run any dbt command, e.g. ARGS="debug"
+	@echo make demo-failures - break a copy of the data and show the tests failing
 
 build:
 	docker compose build
@@ -35,3 +36,6 @@ dbt-build:
 
 dbt:
 	docker compose run --rm app dbt $(ARGS)
+
+demo-failures:
+	docker compose run --rm app sh scripts/demo_failures.sh

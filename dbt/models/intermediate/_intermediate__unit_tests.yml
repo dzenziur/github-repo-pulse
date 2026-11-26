@@ -1,0 +1,81 @@
+version: 2
+
+# Unit tests run the model's SQL on a few hand-written rows instead of the real data.
+
+unit_tests:
+  - name: pull_request_opened_and_merged_in_window
+    description: Opened, labeled and merged in the window. The state is merged and the duration is known.
+    model: int_gh__pull_request_lifecycle
+    given:
+      - input: ref('stg_gh__pull_request_events')
+        rows:
+          - {event_id: 1, repo_id: 10, pull_request_id: 100, pull_request_number: 7, action: opened, created_at: "2026-01-15 10:00:00", _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 2, repo_id: 10, pull_request_id: 100, pull_request_number: 7, action: labeled, created_at: "2026-01-15 10:05:00", _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 3, repo_id: 10, pull_request_id: 100, pull_request_number: 7, action: merged, created_at: "2026-01-15 10:30:00", _loaded_at: "2026-01-16 00:00:00"}
+    expect:
+      rows:
+        - {pull_request_id: 100, state: merged, is_opened_in_window: true, hours_to_merge: 0.5, event_count: 3, labeled_count: 1, reopened_count: 0}
+
+  - name: pull_request_merged_without_opened_event
+    description: Opened before the window. It is merged, but its duration is unknown.
+    model: int_gh__pull_request_lifecycle
+    given:
+      - input: ref('stg_gh__pull_request_events')
+        rows:
+          - {event_id: 1, repo_id: 10, pull_request_id: 200, pull_request_number: 8, action: merged, created_at: "2026-01-15 11:00:00", _loaded_at: "2026-01-16 00:00:00"}
+    expect:
+      rows:
+        - {pull_request_id: 200, state: merged, is_opened_in_window: false, hours_to_merge: null}
+
+  - name: pull_request_closed_then_reopened_is_open
+    description: The latest state-changing action decides the state, so a reopened pull request is open.
+    model: int_gh__pull_request_lifecycle
+    given:
+      - input: ref('stg_gh__pull_request_events')
+        rows:
+          - {event_id: 1, repo_id: 10, pull_request_id: 300, pull_request_number: 9, action: opened, created_at: "2026-01-15 10:00:00", _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 2, repo_id: 10, pull_request_id: 300, pull_request_number: 9, action: closed, created_at: "2026-01-15 10:10:00", _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 3, repo_id: 10, pull_request_id: 300, pull_request_number: 9, action: reopened, created_at: "2026-01-15 10:20:00", _loaded_at: "2026-01-16 00:00:00"}
+    expect:
+      rows:
+        - {pull_request_id: 300, state: open, reopened_count: 1, closed_at: "2026-01-15 10:10:00"}
+
+  - name: pull_request_closed_without_merge
+    description: Opened and closed with no merge. The state is closed.
+    model: int_gh__pull_request_lifecycle
+    given:
+      - input: ref('stg_gh__pull_request_events')
+        rows:
+          - {event_id: 1, repo_id: 10, pull_request_id: 400, pull_request_number: 10, action: opened, created_at: "2026-01-15 10:00:00", _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 2, repo_id: 10, pull_request_id: 400, pull_request_number: 10, action: closed, created_at: "2026-01-15 10:40:00", _loaded_at: "2026-01-16 00:00:00"}
+    expect:
+      rows:
+        - {pull_request_id: 400, state: closed, hours_to_merge: null}
+
+  - name: pull_request_with_only_labels_is_unknown
+    description: Only labels were seen, so nothing shows whether the pull request is open or closed.
+    model: int_gh__pull_request_lifecycle
+    given:
+      - input: ref('stg_gh__pull_request_events')
+        rows:
+          - {event_id: 1, repo_id: 10, pull_request_id: 500, pull_request_number: 11, action: labeled, created_at: "2026-01-15 10:00:00", _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 2, repo_id: 10, pull_request_id: 500, pull_request_number: 11, action: unlabeled, created_at: "2026-01-15 10:30:00", _loaded_at: "2026-01-16 00:00:00"}
+    expect:
+      rows:
+        - {pull_request_id: 500, state: unknown, opened_at: null, merged_at: null, labeled_count: 1}
+
+  - name: events_enriched_flags_bots_and_tracked_repositories
+    description: A [bot] login is flagged as a bot, a seed repository as tracked, and the event time is cut to the hour.
+    model: int_gh__events_enriched
+    given:
+      - input: ref('stg_gh__events')
+        rows:
+          - {event_id: 1, repo_id: 2, actor_login: "dependabot[bot]", created_at: "2026-01-15 10:45:30"}
+          - {event_id: 2, repo_id: 3, actor_login: alice, created_at: "2026-01-15 11:00:00"}
+      - input: ref('tracked_repositories')
+        rows:
+          - {repo_id: 2}
+    expect:
+      rows:
+        - {event_id: 1, event_hour: "2026-01-15 10:00:00", event_date: "2026-01-15", is_tracked_repo: true, is_bot_actor: true}
+        - {event_id: 2, event_hour: "2026-01-15 11:00:00", event_date: "2026-01-15", is_tracked_repo: false, is_bot_actor: false}

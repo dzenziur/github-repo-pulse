@@ -8,7 +8,8 @@
     config(
         materialized='incremental',
         incremental_strategy='merge',
-        unique_key='pull_request_id'
+        unique_key='pull_request_id',
+        on_schema_change='fail'
     )
 }}
 

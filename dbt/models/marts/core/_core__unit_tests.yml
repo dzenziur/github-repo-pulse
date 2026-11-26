@@ -1,0 +1,53 @@
+version: 2
+
+unit_tests:
+  - name: dim_repo_keeps_latest_name_and_counts_renames
+    description: A renamed repository has one row with its latest name and names_seen = 2.
+    model: dim_repo
+    given:
+      - input: ref('stg_gh__events')
+        rows:
+          - {event_id: 1, repo_id: 1, repo_name: old/name, created_at: "2026-01-15 10:00:00"}
+          - {event_id: 2, repo_id: 1, repo_name: new/name, created_at: "2026-01-15 11:00:00"}
+          - {event_id: 3, repo_id: 2, repo_name: solo/repo, created_at: "2026-01-15 10:30:00"}
+      - input: ref('tracked_repositories')
+        rows:
+          - {repo_id: 2, repo_name: solo/repo, category: editor}
+    expect:
+      rows:
+        - {repo_id: 1, repo_name: new/name, owner_login: new, names_seen: 2, is_tracked: false, tracked_category: null}
+        - {repo_id: 2, repo_name: solo/repo, owner_login: solo, names_seen: 1, is_tracked: true, tracked_category: editor}
+
+  - name: fct_events_incremental_run_adds_only_newly_loaded_rows
+    description: On an incremental run only events loaded after the latest _loaded_at in the table are selected.
+    model: fct_events
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('int_gh__events_enriched')
+        rows:
+          - {event_id: 1, event_type: PushEvent, _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 2, event_type: WatchEvent, _loaded_at: "2026-01-17 00:00:00"}
+      - input: this
+        rows:
+          - {event_id: 1, event_type: PushEvent, _loaded_at: "2026-01-16 00:00:00"}
+    expect:
+      rows:
+        - {event_id: 2, event_type: WatchEvent}
+
+  - name: fct_events_first_run_selects_everything
+    description: On a full run there is no watermark, so all events are selected.
+    model: fct_events
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('int_gh__events_enriched')
+        rows:
+          - {event_id: 1, event_type: PushEvent, _loaded_at: "2026-01-16 00:00:00"}
+          - {event_id: 2, event_type: WatchEvent, _loaded_at: "2026-01-17 00:00:00"}
+    expect:
+      rows:
+        - {event_id: 1}
+        - {event_id: 2}

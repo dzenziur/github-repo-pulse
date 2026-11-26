@@ -9,49 +9,70 @@ models:
             combination_of_columns: [event_hour, repo_id]
     columns:
       - name: event_hour
+        data_type: timestamp
         description: Start of the hour.
         data_tests:
           - not_null
       - name: star_rank
+        data_type: bigint
         description: Rank by stars in that hour (1 is the most starred). Ties share a rank.
         data_tests:
           - not_null
       - name: repo_id
+        data_type: bigint
         description: Id of the repository.
         data_tests:
           - not_null
       - name: repo_name
+        data_type: varchar
         description: Latest repository name seen.
       - name: is_tracked
+        data_type: boolean
         description: True when the repository is in the tracked_repositories seed.
       - name: star_events
+        data_type: bigint
         description: Stars received in the hour.
       - name: rank_change
+        data_type: bigint
         description: Places moved up since the previous hour (negative means down). Null when the repository had no stars in the previous hour.
 
   - name: rpt_pr_health
     description: Pull request outcomes per repository. Repositories with fewer than var min_pull_requests pull requests are left out.
     columns:
       - name: repo_id
+        data_type: bigint
         description: Id of the repository.
         data_tests:
           - unique
           - not_null
       - name: repo_name
+        data_type: varchar
         description: Latest repository name seen.
       - name: is_tracked
+        data_type: boolean
         description: True when the repository is in the tracked_repositories seed.
       - name: pull_requests
+        data_type: bigint
         description: Pull requests seen in the window.
       - name: merged
+        data_type: bigint
         description: Pull requests merged.
       - name: closed_unmerged
+        data_type: bigint
         description: Pull requests closed without merging.
       - name: still_open
+        data_type: bigint
         description: Pull requests open at the end of the window.
       - name: merge_rate
+        data_type: double
         description: merged / (merged + closed_unmerged). Null when none of them is resolved.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
       - name: median_hours_to_merge
+        data_type: double
         description: Median hours from opened to merged, for pull requests opened and merged inside the window.
 
   - name: rpt_activity_concentration
@@ -62,18 +83,27 @@ models:
             combination_of_columns: [event_type, top_n]
     columns:
       - name: event_type
+        data_type: varchar
         description: Event type.
         data_tests:
           - not_null
       - name: top_n
+        data_type: integer
         description: Size of the group of busiest repositories.
         data_tests:
           - not_null
       - name: events_in_top
+        data_type: bigint
         description: Events of this type in those repositories.
       - name: total_events
+        data_type: bigint
         description: All events of this type.
       - name: share_of_events
+        data_type: double
         description: events_in_top / total_events.
         data_tests:
           - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1

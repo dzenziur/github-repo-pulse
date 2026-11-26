@@ -7,6 +7,7 @@ services:
       - ./ingest:/app/ingest
       - ./dbt:/app/dbt
       - ./tests:/app/tests
+      - ./scripts:/app/scripts
       - data:/data
 
 volumes:

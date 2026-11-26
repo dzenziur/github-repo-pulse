@@ -21,12 +21,12 @@ ranked as (
             partition by event_type
             order by events desc, repo_id
         ) as repo_rank,
-        sum(events) over (
+        cast(sum(events) over (
             partition by event_type
             order by events desc, repo_id
             rows between unbounded preceding and current row
-        ) as cumulative_events,
-        sum(events) over (partition by event_type) as total_events
+        ) as bigint) as cumulative_events,
+        cast(sum(events) over (partition by event_type) as bigint) as total_events
     from repo_events
 
 ),

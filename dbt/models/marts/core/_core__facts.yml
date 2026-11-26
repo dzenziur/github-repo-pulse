@@ -5,11 +5,13 @@ models:
     description: One row per event. Incremental on _loaded_at with delete+insert on event_id.
     columns:
       - name: event_id
+        data_type: bigint
         description: GitHub event id.
         data_tests:
           - unique
           - not_null
       - name: event_type
+        data_type: varchar
         description: Event type.
         data_tests:
           - relationships:
@@ -17,6 +19,7 @@ models:
                 to: ref('dim_event_type')
                 field: event_type
       - name: actor_id
+        data_type: bigint
         description: Id of the user who triggered the event.
         data_tests:
           - relationships:
@@ -24,6 +27,7 @@ models:
                 to: ref('dim_actor')
                 field: actor_id
       - name: repo_id
+        data_type: bigint
         description: Id of the repository.
         data_tests:
           - relationships:
@@ -31,10 +35,13 @@ models:
                 to: ref('dim_repo')
                 field: repo_id
       - name: created_at
+        data_type: timestamp
         description: When the event happened, UTC.
       - name: event_hour
+        data_type: timestamp
         description: Start of the hour the event falls in.
       - name: event_date
+        data_type: date
         description: Calendar date of the event.
         data_tests:
           - relationships:
@@ -42,21 +49,30 @@ models:
                 to: ref('dim_date')
                 field: date_day
       - name: is_tracked_repo
+        data_type: boolean
         description: True when the repository is in the tracked_repositories seed.
       - name: is_bot_actor
+        data_type: boolean
         description: True when the actor login ends with [bot].
       - name: _loaded_at
+        data_type: timestamp
         description: When the event was loaded into DuckDB; the incremental watermark.
 
   - name: fct_pull_requests
     description: One row per pull request, updated as new events arrive. Incremental with merge on pull_request_id.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(state = 'merged') = (merged_at is not null)"
     columns:
       - name: pull_request_id
+        data_type: bigint
         description: GitHub pull request id.
         data_tests:
           - unique
           - not_null
       - name: repo_id
+        data_type: bigint
         description: Id of the repository.
         data_tests:
           - not_null
@@ -65,34 +81,51 @@ models:
                 to: ref('dim_repo')
                 field: repo_id
       - name: pull_request_number
+        data_type: integer
         description: Number within the repository.
       - name: first_event_at
+        data_type: timestamp
         description: First event seen for the pull request.
       - name: last_event_at
+        data_type: timestamp
         description: Last event seen for the pull request.
       - name: opened_at
+        data_type: timestamp
         description: Time of the opened event. Null when it happened before the window.
       - name: merged_at
+        data_type: timestamp
         description: Time of the merged event.
       - name: closed_at
+        data_type: timestamp
         description: Time of the first closed event.
       - name: reopened_count
+        data_type: bigint
         description: Number of reopened events.
       - name: labeled_count
+        data_type: bigint
         description: Number of labeled events.
       - name: event_count
+        data_type: bigint
         description: Number of events seen.
       - name: is_opened_in_window
+        data_type: boolean
         description: True when the opened event is in the loaded data.
       - name: state
+        data_type: varchar
         description: merged, closed or open at the end of the loaded window; unknown when only labels or assignments were seen.
         data_tests:
           - accepted_values:
               arguments:
                 values: [merged, closed, open, unknown]
       - name: hours_to_merge
+        data_type: double
         description: Hours between opened and merged. Null unless both events are in the window.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
       - name: last_loaded_at
+        data_type: timestamp
         description: Latest load time among the pull request events; the incremental watermark.
 
   - name: fct_repo_activity_hourly
@@ -101,8 +134,13 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [repo_id, event_hour]
+      # Only three event types are loaded, so the parts must add up to the total.
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "total_events = push_events + pull_request_events + star_events"
     columns:
       - name: repo_id
+        data_type: bigint
         description: Id of the repository.
         data_tests:
           - not_null
@@ -111,18 +149,29 @@ models:
                 to: ref('dim_repo')
                 field: repo_id
       - name: event_hour
+        data_type: timestamp
         description: Start of the hour.
         data_tests:
           - not_null
       - name: total_events
+        data_type: bigint
         description: All events in the hour.
       - name: push_events
+        data_type: bigint
         description: Push events.
       - name: pull_request_events
+        data_type: bigint
         description: Pull request events (every action).
       - name: star_events
+        data_type: bigint
         description: Star events.
       - name: distinct_actors
+        data_type: bigint
         description: Different actors with an event in the hour.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
       - name: bot_events
+        data_type: bigint
         description: Events by accounts whose login ends with [bot].

@@ -26,6 +26,7 @@ make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
 make test      # run the Python tests
 make dbt-build # install dbt packages, then run and test all dbt models
+make demo-failures # break a copy of the data and show the tests failing
 ```
 
 All project commands run through the `Makefile`. Python, dbt and DuckDB are installed in the image
@@ -70,6 +71,26 @@ relationships, unique combinations from `dbt_utils`).
 The two incremental facts read only rows loaded since the last run (`_loaded_at` watermark), so
 `make dbt-build` after a new `make load` does not reprocess old data.
 
+## Data quality
+
+`make dbt-build` runs 83 data tests and 9 unit tests next to the models.
+
+| Kind | What it covers |
+|---|---|
+| Generic (built in) | `unique`, `not_null`, `accepted_values`, `relationships` on sources, staging, dimensions and facts |
+| Generic (`dbt_utils`) | `unique_combination_of_columns`, `expression_is_true`, `accepted_range` |
+| Custom generic | `hour_completeness`: fails for every hour without events inside the loaded range (a lost archive file) |
+| Singular | Reconciliations: `fct_events` against staging per event type, hourly activity against the event count, `fct_pull_requests` against staging |
+| Unit tests | Pull request lifecycle (merged, merged without an `opened` event, reopened, closed, labels only), bot and tracked flags, repository rename, incremental watermark of `fct_events` |
+| Contracts | Enforced on every mart: columns and types are declared in YAML, and the build fails on a mismatch. Incremental facts use `on_schema_change: fail` |
+
+The accepted-values test on pull request actions has `severity: warn`, because GitHub may add
+actions. All other tests fail the build.
+
+`make demo-failures` shows the tests failing. It copies the database, breaks the copy (a missing
+hour, events without an actor, an unexpected action), runs `dbt test --store-failures` and prints
+the rows dbt stored in the `dbt_test__audit` schema. The real database is not touched.
+
 ## Project structure
 
 ```
@@ -82,11 +103,13 @@ dbt/
     marts/core/      dimensions and facts
     marts/reporting/ reporting tables
   seeds/             small reference CSV files
+  tests/             singular tests and the custom generic test
   macros/            json_field, generate_schema_name
   packages.yml       dbt packages (dbt_utils), pinned by package-lock.yml
   dbt_project.yml    project configuration
   profiles.yml       connection to the DuckDB file (no credentials)
 tests/               pytest tests for the loader
+scripts/             demo_failures.sh
 docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies
 docker-compose.yml   service, bind-mounted code, data volume

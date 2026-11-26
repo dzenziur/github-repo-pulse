@@ -34,3 +34,7 @@ models:
     marts:
       +materialized: table
       +schema: marts
+      # Every mart declares its columns and types in YAML; dbt fails the build when the
+      # query returns something else.
+      +contract:
+        enforced: true

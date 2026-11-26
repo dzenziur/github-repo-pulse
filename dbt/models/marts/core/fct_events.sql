@@ -8,7 +8,8 @@
     config(
         materialized='incremental',
         incremental_strategy='delete+insert',
-        unique_key='event_id'
+        unique_key='event_id',
+        on_schema_change='fail'
     )
 }}
 
