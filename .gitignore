@@ -1,0 +1,35 @@
+# Local working notes (not part of the project)
+CLAUDE.md
+BRIEF.md
+ROADMAP.md
+docs/commit-convention.md
+
+# Downloaded data and local databases
+data/
+*.duckdb
+*.duckdb.wal
+
+# dbt
+target/
+dbt_packages/
+logs/
+profiles.yml
+.user.yml
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets and local config
+.env
+*.env
+*.pem
+*.p8
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
