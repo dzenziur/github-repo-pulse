@@ -24,6 +24,7 @@ make help      # list available commands
 make build     # build the Docker image
 make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
+make test      # run the Python tests
 ```
 
 All project commands run through the `Makefile`. Python, dbt and DuckDB are installed in the image
@@ -42,7 +43,8 @@ make load START=2026-01-15-12 HOURS=6
 ```
 
 Downloaded files are cached in the volume and not fetched again; re-running a load replaces the
-rows of each file instead of duplicating them.
+rows of each file instead of duplicating them. What the data does and does not cover is described
+in [docs/data_limitations.md](docs/data_limitations.md).
 
 ## Project structure
 
@@ -50,6 +52,8 @@ rows of each file instead of duplicating them.
 ingest/
   load.py            downloads GH Archive files, loads raw.gh_events
 dbt/                 dbt project
+tests/               pytest tests for the loader
+docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies
 docker-compose.yml   service, bind-mounted code, data volume
 requirements.txt     pinned Python dependencies
