@@ -1,0 +1,8 @@
+# The profile holds no credentials: DuckDB is a local file in the Docker volume.
+dbt_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DATA_DIR') }}/warehouse.duckdb"
+      threads: 4

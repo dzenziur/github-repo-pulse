@@ -2,7 +2,7 @@
 # New targets go under the matching section and get a line in `help`.
 
 .DEFAULT_GOAL := help
-.PHONY: help build shell load test
+.PHONY: help build shell load test dbt dbt-build
 
 # Loader window (UTC): first hour as YYYY-MM-DD-H and number of hours.
 START ?= 2026-01-15-12
@@ -15,6 +15,8 @@ help:
 	@echo make load  - download GH Archive files and load raw.gh_events
 	@echo "                (override with START=2026-01-15-12 HOURS=6)"
 	@echo make test  - run the Python tests
+	@echo make dbt-build - run and test all dbt models
+	@echo make dbt ARGS="..." - run any dbt command, e.g. ARGS="debug"
 
 build:
 	docker compose build
@@ -27,3 +29,9 @@ load:
 
 test:
 	docker compose run --rm app python -m pytest tests
+
+dbt-build:
+	docker compose run --rm app dbt build
+
+dbt:
+	docker compose run --rm app dbt $(ARGS)

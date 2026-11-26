@@ -3,7 +3,9 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    DBT_ENGINE_PROJECT_DIR=/app/dbt \
+    DBT_ENGINE_PROFILES_DIR=/app/dbt
 
 WORKDIR /app
 

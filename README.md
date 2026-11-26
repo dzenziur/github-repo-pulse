@@ -25,6 +25,7 @@ make build     # build the Docker image
 make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
 make test      # run the Python tests
+make dbt-build # run and test all dbt models
 ```
 
 All project commands run through the `Makefile`. Python, dbt and DuckDB are installed in the image
@@ -46,12 +47,28 @@ Downloaded files are cached in the volume and not fetched again; re-running a lo
 rows of each file instead of duplicating them. What the data does and does not cover is described
 in [docs/data_limitations.md](docs/data_limitations.md).
 
+## Models
+
+The dbt project lives in `dbt/` and reads `raw.gh_events`. Any dbt command can be run with
+`make dbt ARGS="..."`, for example `make dbt ARGS="run --select stg_gh__events"`.
+
+| Layer | Schema | Models |
+|---|---|---|
+| Staging | `staging` | `stg_gh__events` (typed, deduplicated), `stg_gh__push_events`, `stg_gh__pull_request_events`, `stg_gh__watch_events` |
+
+Staging models are views. JSON fields are extracted by the `json_field` macro, and the staging
+models carry unique, not-null, accepted-values and relationship tests.
+
 ## Project structure
 
 ```
 ingest/
   load.py            downloads GH Archive files, loads raw.gh_events
-dbt/                 dbt project
+dbt/
+  models/staging/    staging models, sources and tests
+  macros/            json_field, generate_schema_name
+  dbt_project.yml    project configuration
+  profiles.yml       connection to the DuckDB file (no credentials)
 tests/               pytest tests for the loader
 docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies

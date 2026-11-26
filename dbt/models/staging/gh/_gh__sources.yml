@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: gh
+    description: Raw GH Archive events, loaded by `ingest/load.py`.
+    database: warehouse
+    schema: raw
+    tables:
+      - name: gh_events
+        description: One row per public GitHub event (push, pull request, watch) as loaded.
+        columns:
+          - name: id
+            description: Event id as a string.
+            data_tests:
+              - not_null
+          - name: type
+            description: Event type.
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ["PushEvent", "PullRequestEvent", "WatchEvent"]
+          - name: created_at
+            description: When the event happened, UTC.
+            data_tests:
+              - not_null
+          - name: _source_file
+            description: Hourly archive file the row came from.
+          - name: _loaded_at
+            description: When the row was loaded into DuckDB.

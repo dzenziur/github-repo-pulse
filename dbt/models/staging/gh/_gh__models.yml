@@ -1,0 +1,117 @@
+version: 2
+
+models:
+  - name: stg_gh__events
+    description: One row per event, deduplicated on the event id. Actor and repo fields are extracted from JSON; the payload stays as JSON for the per-type models.
+    columns:
+      - name: event_id
+        description: GitHub event id.
+        data_tests:
+          - unique
+          - not_null
+      - name: event_type
+        description: Event type.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["PushEvent", "PullRequestEvent", "WatchEvent"]
+      - name: actor_id
+        description: Id of the user who triggered the event.
+        data_tests:
+          - not_null
+      - name: actor_login
+        description: Login of that user at the time of the event.
+      - name: repo_id
+        description: Id of the repository the event belongs to.
+        data_tests:
+          - not_null
+      - name: repo_name
+        description: Repository name (owner/name) at the time of the event.
+      - name: payload
+        description: Event-specific JSON.
+      - name: created_at
+        description: When the event happened, UTC.
+        data_tests:
+          - not_null
+      - name: _source_file
+        description: Hourly archive file the event came from.
+      - name: _loaded_at
+        description: When the row was loaded into DuckDB.
+
+  - name: stg_gh__push_events
+    description: Push events.
+    columns:
+      - name: event_id
+        description: GitHub event id.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_gh__events')
+                field: event_id
+      - name: push_id
+        description: GitHub push id.
+        data_tests:
+          - not_null
+      - name: ref
+        description: Git ref that was pushed, for example refs/heads/main.
+      - name: before_sha
+        description: Commit the ref pointed to before the push.
+      - name: head_sha
+        description: Commit the ref points to after the push.
+
+  - name: stg_gh__pull_request_events
+    description: One row per pull request action.
+    columns:
+      - name: event_id
+        description: GitHub event id.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_gh__events')
+                field: event_id
+      - name: action
+        description: What happened to the pull request.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  [opened, closed, merged, reopened, labeled, unlabeled, assigned, unassigned]
+              config:
+                severity: warn
+      - name: pull_request_id
+        description: GitHub pull request id.
+        data_tests:
+          - not_null
+      - name: pull_request_number
+        description: Pull request number within its repository.
+        data_tests:
+          - not_null
+      - name: head_ref
+        description: Branch the pull request comes from.
+      - name: base_ref
+        description: Branch the pull request targets.
+
+  - name: stg_gh__watch_events
+    description: Star events.
+    columns:
+      - name: event_id
+        description: GitHub event id.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_gh__events')
+                field: event_id
+      - name: action
+        description: Always started.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["started"]
