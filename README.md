@@ -7,14 +7,18 @@ A dbt project on DuckDB, with a Python loader. Everything runs in Docker.
 | Layer | Tooling |
 |---|---|
 | Load | Python 3.13 |
-| Warehouse | DuckDB |
-| Transform and test | dbt |
+| Warehouse | DuckDB 2.0 |
+| Transform and test | dbt Core 1.12, dbt-duckdb 1.11, `dbt_utils` 1.4 |
 | Runtime | Docker Compose |
 | Commands | GNU Make |
 
+Versions are pinned in `requirements.txt` and `dbt/package-lock.yml`.
+
 ## Quick start
 
-Requires [Docker](https://docs.docker.com/get-docker/) and [GNU Make](https://www.gnu.org/software/make/).
+Requires [Docker](https://docs.docker.com/get-docker/) (running) and
+[GNU Make](https://www.gnu.org/software/make/), plus internet access for the first run: it pulls
+the Python base image, installs the dependencies and downloads the data.
 
 ```bash
 git clone <repo-url>
@@ -78,8 +82,16 @@ The dbt project lives in `dbt/` and reads `raw.gh_events`. Any dbt command can b
 Staging and intermediate models are views; dimensions, `fct_repo_activity_hourly` and reporting
 models are tables. JSON fields are extracted by the `json_field` macro. The pull request
 lifecycle is derived from event timestamps with window functions, because the source has no
-merge time. Every model has column descriptions and tests (unique, not null, accepted values,
-relationships, unique combinations from `dbt_utils`).
+merge time. Every model and column has a description, and keys and categorical columns are
+covered by tests (see Data quality).
+
+The reporting models answer three questions:
+
+| Model | Question |
+|---|---|
+| `rpt_repo_attention_hourly` | Which repositories received the most stars in each hour (top 20, variable `top_n`), and how did their rank change from the previous hour? |
+| `rpt_pr_health` | How many pull requests does each repository merge, close without merging or leave open, and what is its merge rate? Median hours to merge counts only pull requests opened and merged inside the window. Repositories with fewer than 5 pull requests (variable `min_pull_requests`) are left out. |
+| `rpt_activity_concentration` | For each event type, what share of its events comes from the 10, 100 and 1000 busiest repositories? |
 
 The two incremental facts read only rows loaded since the last run (`_loaded_at` watermark), so
 `make dbt-build` after a new `make load` does not reprocess old data.
@@ -203,7 +215,7 @@ dbt/
     intermediate/    events enriched, pull request lifecycle
     marts/core/      dimensions and facts
     marts/reporting/ reporting tables
-  models/overview.md start page of the dbt documentation site
+    overview.md      start page of the dbt documentation site
   seeds/             small reference CSV files
   tests/             singular tests and the custom generic test
   macros/            json_field, generate_schema_name
