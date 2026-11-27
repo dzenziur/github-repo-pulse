@@ -19,13 +19,25 @@ Requires [Docker](https://docs.docker.com/get-docker/) and [GNU Make](https://ww
 ```bash
 git clone <repo-url>
 cd dbt-analytics
+make up        # same as `docker compose up`
+```
 
+`make up` builds the image, downloads and loads the data, runs and tests all dbt models and then
+serves the dbt documentation (lineage graph, model and test pages) on
+<http://localhost:8080> until you press Ctrl+C. Running it again is safe: cached files are not
+downloaded twice and the incremental models process only new rows.
+
+The individual steps are available as separate commands:
+
+```bash
 make help      # list available commands
 make build     # build the Docker image
 make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
 make test      # run the Python tests
 make dbt-build # install dbt packages, then run and test all dbt models
+make docs      # generate and serve the dbt documentation on http://localhost:8080
+make results   # print row counts and the lineage diagram of the last build
 make demo-failures # break a copy of the data and show the tests failing
 ```
 
@@ -42,6 +54,7 @@ The window is a parameter (UTC). The default is 6 hours starting 2026-01-15 12:0
 
 ```bash
 make load START=2026-01-15-12 HOURS=6
+make up   START=2026-01-15-12 HOURS=6   # the same window for the whole pipeline
 ```
 
 Downloaded files are cached in the volume and not fetched again; re-running a load replaces the
@@ -91,6 +104,94 @@ actions. All other tests fail the build.
 hour, events without an actor, an unexpected action), runs `dbt test --store-failures` and prints
 the rows dbt stored in the `dbt_test__audit` schema. The real database is not touched.
 
+## Documentation
+
+`make up` and `make docs` serve the site that `dbt docs generate` builds: every model with its
+columns, tests and compiled SQL, plus the lineage graph (the round button at the bottom right;
+its resource filter hides tests). The start page is `dbt/models/overview.md`.
+
+## Results
+
+Numbers from a default run (621,509 raw events), produced by `make results`. A run from an empty
+volume, including the downloads, takes about 40 seconds on a laptop; `dbt build` alone takes
+about 5 seconds and passes all 110 checks (2 seeds, 16 models, 83 data tests, 9 unit tests).
+
+| Schema | Relation | Rows |
+|---|---|---:|
+| `raw` | `gh_events` | 621,509 |
+| `seeds` | `event_types` | 3 |
+| `seeds` | `tracked_repositories` | 12 |
+| `staging` | `stg_gh__events` | 621,509 |
+| `staging` | `stg_gh__pull_request_events` | 49,402 |
+| `staging` | `stg_gh__push_events` | 551,183 |
+| `staging` | `stg_gh__watch_events` | 20,924 |
+| `intermediate` | `int_gh__events_enriched` | 621,509 |
+| `intermediate` | `int_gh__pull_request_lifecycle` | 37,594 |
+| `marts` | `dim_actor` | 187,762 |
+| `marts` | `dim_date` | 730 |
+| `marts` | `dim_event_type` | 3 |
+| `marts` | `dim_repo` | 265,619 |
+| `marts` | `fct_events` | 621,509 |
+| `marts` | `fct_pull_requests` | 37,594 |
+| `marts` | `fct_repo_activity_hourly` | 371,808 |
+| `marts` | `rpt_activity_concentration` | 9 |
+| `marts` | `rpt_pr_health` | 747 |
+| `marts` | `rpt_repo_attention_hourly` | 169 |
+
+Lineage (generated from `target/manifest.json`):
+
+```mermaid
+flowchart LR
+  subgraph raw
+    n0["gh_events"]
+  end
+  subgraph seeds
+    n14["event_types"]
+    n15["tracked_repositories"]
+  end
+  subgraph staging
+    n13["stg_gh__events"]
+    n16["stg_gh__watch_events"]
+    n17["stg_gh__pull_request_events"]
+    n18["stg_gh__push_events"]
+  end
+  subgraph intermediate
+    n1["int_gh__events_enriched"]
+    n2["int_gh__pull_request_lifecycle"]
+  end
+  subgraph marts
+    n3["dim_actor"]
+    n4["dim_date"]
+    n5["dim_event_type"]
+    n6["dim_repo"]
+    n7["fct_events"]
+    n8["fct_pull_requests"]
+    n9["fct_repo_activity_hourly"]
+    n10["rpt_activity_concentration"]
+    n11["rpt_pr_health"]
+    n12["rpt_repo_attention_hourly"]
+  end
+  n13 --> n1
+  n15 --> n1
+  n17 --> n2
+  n13 --> n3
+  n14 --> n5
+  n13 --> n6
+  n15 --> n6
+  n1 --> n7
+  n2 --> n8
+  n7 --> n9
+  n7 --> n10
+  n8 --> n11
+  n6 --> n11
+  n9 --> n12
+  n6 --> n12
+  n0 --> n13
+  n13 --> n16
+  n13 --> n17
+  n13 --> n18
+```
+
 ## Project structure
 
 ```
@@ -102,6 +203,7 @@ dbt/
     intermediate/    events enriched, pull request lifecycle
     marts/core/      dimensions and facts
     marts/reporting/ reporting tables
+  models/overview.md start page of the dbt documentation site
   seeds/             small reference CSV files
   tests/             singular tests and the custom generic test
   macros/            json_field, generate_schema_name
@@ -109,10 +211,10 @@ dbt/
   dbt_project.yml    project configuration
   profiles.yml       connection to the DuckDB file (no credentials)
 tests/               pytest tests for the loader
-scripts/             demo_failures.sh
+scripts/             up.sh (whole pipeline), demo_failures.sh, results.py
 docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies
-docker-compose.yml   service, bind-mounted code, data volume
+docker-compose.yml   service (`up` runs scripts/up.sh), bind-mounted code, data volume
 requirements.txt     pinned Python dependencies
 Makefile             project commands (`make help`)
 ```

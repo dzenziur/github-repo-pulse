@@ -3,6 +3,15 @@ services:
     build: .
     image: dbt-analytics
     working_dir: /app
+    # `docker compose up` runs the whole pipeline; the Makefile targets override this command.
+    command: sh scripts/up.sh
+    environment:
+      # Optional loader window, passed through from the host (defaults live in scripts/up.sh).
+      - START
+      - HOURS
+    ports:
+      # Published by `up` only; `docker compose run` (all other make targets) does not publish ports.
+      - "8080:8080"
     volumes:
       - ./ingest:/app/ingest
       - ./dbt:/app/dbt

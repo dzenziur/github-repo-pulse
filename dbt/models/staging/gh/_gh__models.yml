@@ -52,6 +52,12 @@ models:
               arguments:
                 to: ref('stg_gh__events')
                 field: event_id
+      - name: actor_id
+        description: Id of the user who pushed.
+      - name: repo_id
+        description: Id of the repository that was pushed to.
+      - name: created_at
+        description: When the push happened, UTC.
       - name: push_id
         description: GitHub push id.
         data_tests:
@@ -75,6 +81,12 @@ models:
               arguments:
                 to: ref('stg_gh__events')
                 field: event_id
+      - name: actor_id
+        description: Id of the user who performed the action.
+      - name: repo_id
+        description: Id of the repository the pull request belongs to.
+      - name: created_at
+        description: When the action happened, UTC.
       - name: action
         description: What happened to the pull request.
         data_tests:
@@ -112,6 +124,12 @@ models:
               arguments:
                 to: ref('stg_gh__events')
                 field: event_id
+      - name: actor_id
+        description: Id of the user who starred the repository.
+      - name: repo_id
+        description: Id of the repository that was starred.
+      - name: created_at
+        description: When the star happened, UTC.
       - name: action
         description: Always started.
         data_tests:

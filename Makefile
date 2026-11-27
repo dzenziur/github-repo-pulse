@@ -2,7 +2,7 @@
 # New targets go under the matching section and get a line in `help`.
 
 .DEFAULT_GOAL := help
-.PHONY: help build shell load test dbt dbt-build demo-failures
+.PHONY: help up build shell load test dbt dbt-build docs results demo-failures
 
 # Loader window (UTC): first hour as YYYY-MM-DD-H and number of hours.
 START ?= 2026-01-15-12
@@ -10,6 +10,8 @@ HOURS ?= 6
 
 help:
 	@echo Usage: make TARGET
+	@echo make up    - load, build and test everything, then serve the docs on :8080
+	@echo "                (same as docker compose up; START and HOURS apply)"
 	@echo make build - build the Docker image
 	@echo make shell - open a shell in the container
 	@echo make load  - download GH Archive files and load raw.gh_events
@@ -17,13 +19,18 @@ help:
 	@echo make test  - run the Python tests
 	@echo make dbt-build - run and test all dbt models
 	@echo make dbt ARGS="..." - run any dbt command, e.g. ARGS="debug"
+	@echo "make docs  - generate and serve the dbt docs on :8080 (data must be loaded)"
+	@echo make results - print row counts and the lineage diagram of the last build
 	@echo make demo-failures - break a copy of the data and show the tests failing
+
+up:
+	docker compose up
 
 build:
 	docker compose build
 
 shell:
-	docker compose run --rm app
+	docker compose run --rm app bash
 
 load:
 	docker compose run --rm app python ingest/load.py --start $(START) --hours $(HOURS)
@@ -36,6 +43,12 @@ dbt-build:
 
 dbt:
 	docker compose run --rm app dbt $(ARGS)
+
+docs:
+	docker compose run --rm --service-ports app sh -c "dbt deps && dbt docs generate && dbt docs serve --host 0.0.0.0 --port 8080 --no-browser"
+
+results:
+	docker compose run --rm app python scripts/results.py
 
 demo-failures:
 	docker compose run --rm app sh scripts/demo_failures.sh
