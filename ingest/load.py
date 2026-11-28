@@ -18,7 +18,7 @@ import duckdb
 
 BASE_URL = "https://data.gharchive.org"
 # The default urllib User-Agent is rejected by the server (HTTP 403).
-USER_AGENT = "dbt-analytics-loader"
+USER_AGENT = "github-repo-pulse-loader"
 EVENT_TYPES = ("PushEvent", "PullRequestEvent", "WatchEvent")
 
 DDL = """

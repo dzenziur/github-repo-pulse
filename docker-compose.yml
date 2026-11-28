@@ -1,7 +1,7 @@
 services:
   app:
     build: .
-    image: dbt-analytics
+    image: github-repo-pulse
     working_dir: /app
     # `docker compose up` runs the whole pipeline; the Makefile targets override this command.
     command: sh scripts/up.sh

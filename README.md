@@ -1,4 +1,4 @@
-# dbt-analytics
+# github-repo-pulse
 
 A dbt project on DuckDB, with a Python loader. Everything runs in Docker.
 
@@ -22,7 +22,7 @@ the Python base image, installs the dependencies and downloads the data.
 
 ```bash
 git clone <repo-url>
-cd dbt-analytics
+cd github-repo-pulse
 make up        # same as `docker compose up`
 ```
 
