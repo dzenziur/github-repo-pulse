@@ -34,7 +34,7 @@ const changes = Array.from(await sql`
     repo_id,
     repo_name,
     strftime(dbt_valid_from, '%Y-%m-%d %H:%M') as valid_from,
-    strftime(dbt_valid_to, '%Y-%m-%d %H:%M') as valid_to
+    coalesce(strftime(dbt_valid_to, '%Y-%m-%d %H:%M'), 'current') as valid_to
   from history
   order by repo_id, dbt_valid_from
 `);
@@ -45,6 +45,6 @@ ${changes.length === 0
   : html`<div class="card">${Inputs.table(changes, {
       columns: ["repo_id", "repo_name", "valid_from", "valid_to"],
       header: {repo_id: "Repository id", repo_name: "Name", valid_from: "Valid from (UTC)", valid_to: "Valid to (UTC)"},
-      format: {repo_id: (d) => String(d), valid_to: (d) => d ?? "current"},
+      format: {repo_id: (d) => String(d)},
       rows: 15
     })}</div>`}
