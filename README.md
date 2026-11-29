@@ -9,10 +9,12 @@ A dbt project on DuckDB, with a Python loader. Everything runs in Docker.
 | Load | Python 3.13 |
 | Warehouse | DuckDB 2.0 |
 | Transform and test | dbt Core 1.12, dbt-duckdb 1.11, `dbt_utils` 1.4 |
+| Export | Parquet files written by DuckDB |
+| Dashboard | Observable Framework 1.13 (static site, DuckDB-Wasm in the browser), Node 22 image |
 | Runtime | Docker Compose |
 | Commands | GNU Make |
 
-Versions are pinned in `requirements.txt` and `dbt/package-lock.yml`.
+Versions are pinned in `requirements.txt`, `dbt/package-lock.yml` and `dashboard/package-lock.json`.
 
 ## Quick start
 
@@ -21,7 +23,7 @@ Requires [Docker](https://docs.docker.com/get-docker/) (running) and
 the Python and Node base images, installs the dependencies and downloads the data.
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/dzenziur/github-repo-pulse.git
 cd github-repo-pulse
 make up        # same as `docker compose up`
 ```
@@ -36,7 +38,7 @@ The individual steps are available as separate commands:
 
 ```bash
 make help      # list available commands
-make build     # build the Docker image
+make build     # build the Docker images
 make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
 make test      # run the Python tests
@@ -106,11 +108,6 @@ snapshot (slowly changing dimension, type 2) over `int_gh__repo_current_name` wi
 strategy. A changed name closes the old row (`dbt_valid_to`) and adds a new one; `dbt_valid_from`
 is the event time at which the name first appeared. A snapshot records changes between runs, so
 the history grows with every `make load` of a later window followed by `make dbt-build`.
-`make export` writes small report-sized extracts of the marts to `/data/export` as Parquet files
-(the four reports, an overview row, the activity of the tracked repositories and the repositories
-that have more than one name in the snapshot), so other tools can read them without opening the
-database. The file `_ready` is written last.
-
 `make demo-snapshot` shows it on a copy: it loads the default six hours in two steps, snapshots
 after each and prints the repositories whose name changed in between. Snapshots are not rebuilt by
 `--full-refresh`, and a deleted snapshot table cannot be recomputed from the source.
@@ -143,13 +140,17 @@ its resource filter hides tests). The start page is `dbt/models/overview.md`.
 
 ## Dashboard
 
+`make export` writes small report-sized extracts of the marts to `/data/export` as Parquet files:
+the four reports, an overview row, the activity of the tracked repositories and the repositories
+that have more than one name in the snapshot. The file `_ready` is written last. `make up` runs it
+after the dbt build.
+
 `make up` also serves a dashboard on <http://localhost:3000>: a static site built with
-[Observable Framework](https://observablehq.com/framework/) from the Parquet files that
-`make export` writes. The browser reads the files with its own DuckDB (DuckDB-Wasm), so the site
-needs no database. Pages: an overview (totals, events and bot events per hour), a comparison of the
-tracked repositories, the hourly star ranking, pull request health, concentration of the activity
-and the repository name history. Data appears a few seconds after a page opens, while DuckDB
-starts in the browser.
+[Observable Framework](https://observablehq.com/framework/) from those Parquet files. The browser
+reads them with its own DuckDB (DuckDB-Wasm), so the site needs no database. Pages: an overview
+(totals, events and bot events per hour), a comparison of the tracked repositories, the hourly star
+ranking, pull request health, concentration of the activity and the repository name history. Data
+appears once DuckDB has started in the browser, which can take several seconds.
 
 The `dashboard` service builds the site when its container starts, from the last export in the
 data volume, and does not follow later loads until `make up` runs again. Its code is in
@@ -159,8 +160,9 @@ Framework's usage reporting is switched off in the image.
 ## Results
 
 Numbers from a default run (621,509 raw events), produced by `make results`. A run from an empty
-volume, including the downloads, takes about 50 seconds on a laptop until the documentation and the dashboard are both served; `dbt build` alone takes
-about 6 seconds and passes all 128 checks (2 seeds, 18 models, 1 snapshot, 98 data tests, 9 unit tests).
+volume, including the downloads, takes about 50 seconds on a laptop until the documentation and
+the dashboard are both served; `dbt build` alone takes about 6 seconds and passes all 128 checks
+(2 seeds, 18 models, 1 snapshot, 98 data tests, 9 unit tests).
 
 | Schema | Relation | Rows |
 |---|---|---:|
