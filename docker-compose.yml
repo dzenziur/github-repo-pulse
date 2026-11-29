@@ -19,5 +19,15 @@ services:
       - ./scripts:/app/scripts
       - data:/data
 
+  # The dashboard: waits for the export that `app` writes after the dbt build, then builds a
+  # static site from the Parquet files and serves it. Only `docker compose up` starts it.
+  dashboard:
+    build: ./dashboard
+    image: github-repo-pulse-dashboard
+    ports:
+      - "3000:3000"
+    volumes:
+      - data:/data:ro
+
 volumes:
   data:

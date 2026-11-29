@@ -18,7 +18,7 @@ Versions are pinned in `requirements.txt` and `dbt/package-lock.yml`.
 
 Requires [Docker](https://docs.docker.com/get-docker/) (running) and
 [GNU Make](https://www.gnu.org/software/make/), plus internet access for the first run: it pulls
-the Python base image, installs the dependencies and downloads the data.
+the Python and Node base images, installs the dependencies and downloads the data.
 
 ```bash
 git clone <repo-url>
@@ -26,10 +26,11 @@ cd github-repo-pulse
 make up        # same as `docker compose up`
 ```
 
-`make up` builds the image, downloads and loads the data, runs and tests all dbt models and then
-serves the dbt documentation (lineage graph, model and test pages) on
-<http://localhost:8080> until you press Ctrl+C. Running it again is safe: cached files are not
-downloaded twice and the incremental models process only new rows.
+`make up` builds the images, downloads and loads the data, runs and tests all dbt models, exports
+the report data and then serves two sites until you press Ctrl+C: the dbt documentation (lineage
+graph, model and test pages) on <http://localhost:8080> and the dashboard on
+<http://localhost:3000>, which appears a little later, once its build is done. Running it again is
+safe: cached files are not downloaded twice and the incremental models process only new rows.
 
 The individual steps are available as separate commands:
 
@@ -140,10 +141,25 @@ the rows dbt stored in the `dbt_test__audit` schema. The real database is not to
 columns, tests and compiled SQL, plus the lineage graph (the round button at the bottom right;
 its resource filter hides tests). The start page is `dbt/models/overview.md`.
 
+## Dashboard
+
+`make up` also serves a dashboard on <http://localhost:3000>: a static site built with
+[Observable Framework](https://observablehq.com/framework/) from the Parquet files that
+`make export` writes. The browser reads the files with its own DuckDB (DuckDB-Wasm), so the site
+needs no database. Pages: an overview (totals, events and bot events per hour), a comparison of the
+tracked repositories, the hourly star ranking, pull request health, concentration of the activity
+and the repository name history. Data appears a few seconds after a page opens, while DuckDB
+starts in the browser.
+
+The `dashboard` service builds the site when its container starts, from the last export in the
+data volume, and does not follow later loads until `make up` runs again. Its code is in
+`dashboard/` (pages in `src/`), dependencies are pinned in `dashboard/package-lock.json` and the
+Framework's usage reporting is switched off in the image.
+
 ## Results
 
 Numbers from a default run (621,509 raw events), produced by `make results`. A run from an empty
-volume, including the downloads, takes about 40 seconds on a laptop; `dbt build` alone takes
+volume, including the downloads, takes about 50 seconds on a laptop until the documentation and the dashboard are both served; `dbt build` alone takes
 about 6 seconds and passes all 128 checks (2 seeds, 18 models, 1 snapshot, 98 data tests, 9 unit tests).
 
 | Schema | Relation | Rows |
@@ -253,10 +269,11 @@ dbt/
   dbt_project.yml    project configuration
   profiles.yml       connection to the DuckDB file (no credentials)
 tests/               pytest tests for the loader and the export
+dashboard/           Observable Framework site: pages in src/, Dockerfile, entrypoint
 scripts/             up.sh (whole pipeline), export_dashboard_data.py, demo_failures.sh, demo_snapshot.sh, results.py
 docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies
-docker-compose.yml   service (`up` runs scripts/up.sh), bind-mounted code, data volume
+docker-compose.yml   services app (`up` runs scripts/up.sh) and dashboard, bind-mounted code, data volume
 requirements.txt     pinned Python dependencies
 Makefile             project commands (`make help`)
 ```

@@ -10,8 +10,8 @@ HOURS ?= 6
 
 help:
 	@echo Usage: make TARGET
-	@echo make up    - load, build and test everything, then serve the docs on :8080
-	@echo "                (same as docker compose up; START and HOURS apply)"
+	@echo make up    - load, build, test and export, then serve the docs on :8080
+	@echo "                and the dashboard on :3000 (same as docker compose up; START and HOURS apply)"
 	@echo make build - build the Docker image
 	@echo make shell - open a shell in the container
 	@echo make load  - download GH Archive files and load raw.gh_events
