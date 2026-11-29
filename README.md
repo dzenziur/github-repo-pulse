@@ -42,6 +42,7 @@ make test      # run the Python tests
 make dbt-build # install dbt packages, then run and test all dbt models
 make docs      # generate and serve the dbt documentation on http://localhost:8080
 make results   # print row counts and the lineage diagram of the last build
+make export    # write the report tables as Parquet files in the data volume (export/)
 make demo-failures # break a copy of the data and show the tests failing
 make demo-snapshot # build the repository name history in two steps on a copy
 ```
@@ -104,6 +105,11 @@ snapshot (slowly changing dimension, type 2) over `int_gh__repo_current_name` wi
 strategy. A changed name closes the old row (`dbt_valid_to`) and adds a new one; `dbt_valid_from`
 is the event time at which the name first appeared. A snapshot records changes between runs, so
 the history grows with every `make load` of a later window followed by `make dbt-build`.
+`make export` writes small report-sized extracts of the marts to `/data/export` as Parquet files
+(the four reports, an overview row, the activity of the tracked repositories and the repositories
+that have more than one name in the snapshot), so other tools can read them without opening the
+database. The file `_ready` is written last.
+
 `make demo-snapshot` shows it on a copy: it loads the default six hours in two steps, snapshots
 after each and prints the repositories whose name changed in between. Snapshots are not rebuilt by
 `--full-refresh`, and a deleted snapshot table cannot be recomputed from the source.
@@ -246,8 +252,8 @@ dbt/
   packages.yml       dbt packages (dbt_utils), pinned by package-lock.yml
   dbt_project.yml    project configuration
   profiles.yml       connection to the DuckDB file (no credentials)
-tests/               pytest tests for the loader
-scripts/             up.sh (whole pipeline), demo_failures.sh, demo_snapshot.sh, results.py
+tests/               pytest tests for the loader and the export
+scripts/             up.sh (whole pipeline), export_dashboard_data.py, demo_failures.sh, demo_snapshot.sh, results.py
 docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies
 docker-compose.yml   service (`up` runs scripts/up.sh), bind-mounted code, data volume
