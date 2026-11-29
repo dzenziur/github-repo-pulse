@@ -43,6 +43,7 @@ make dbt-build # install dbt packages, then run and test all dbt models
 make docs      # generate and serve the dbt documentation on http://localhost:8080
 make results   # print row counts and the lineage diagram of the last build
 make demo-failures # break a copy of the data and show the tests failing
+make demo-snapshot # build the repository name history in two steps on a copy
 ```
 
 All project commands run through the `Makefile`. Python, dbt and DuckDB are installed in the image
@@ -74,7 +75,8 @@ The dbt project lives in `dbt/` and reads `raw.gh_events`. Any dbt command can b
 |---|---|---|
 | Seeds | `seeds` | `tracked_repositories`, `event_types` |
 | Staging | `staging` | `stg_gh__events` (typed, deduplicated), `stg_gh__push_events`, `stg_gh__pull_request_events`, `stg_gh__watch_events` |
-| Intermediate | `intermediate` | `int_gh__events_enriched`, `int_gh__pull_request_lifecycle` |
+| Intermediate | `intermediate` | `int_gh__events_enriched`, `int_gh__pull_request_lifecycle`, `int_gh__repo_current_name` |
+| Snapshot | `snapshots` | `snap_repo_names` |
 | Dimensions | `marts` | `dim_repo`, `dim_actor`, `dim_date`, `dim_event_type` |
 | Facts | `marts` | `fct_events` (incremental, delete+insert), `fct_pull_requests` (incremental, merge), `fct_repo_activity_hourly` |
 | Reporting | `marts` | `rpt_repo_attention_hourly`, `rpt_pr_health`, `rpt_activity_concentration` |
@@ -96,16 +98,25 @@ The reporting models answer three questions:
 The two incremental facts read only rows loaded since the last run (`_loaded_at` watermark), so
 `make dbt-build` after a new `make load` does not reprocess old data.
 
+`dim_repo` keeps only the latest name of a repository. `snap_repo_names` keeps the history: a
+snapshot (slowly changing dimension, type 2) over `int_gh__repo_current_name` with the `timestamp`
+strategy. A changed name closes the old row (`dbt_valid_to`) and adds a new one; `dbt_valid_from`
+is the event time at which the name first appeared. A snapshot records changes between runs, so
+the history grows with every `make load` of a later window followed by `make dbt-build`.
+`make demo-snapshot` shows it on a copy: it loads the default six hours in two steps, snapshots
+after each and prints the repositories whose name changed in between. Snapshots are not rebuilt by
+`--full-refresh`, and a deleted snapshot table cannot be recomputed from the source.
+
 ## Data quality
 
-`make dbt-build` runs 83 data tests and 9 unit tests next to the models.
+`make dbt-build` runs 92 data tests and 9 unit tests next to the models.
 
 | Kind | What it covers |
 |---|---|
 | Generic (built in) | `unique`, `not_null`, `accepted_values`, `relationships` on sources, staging, dimensions and facts |
 | Generic (`dbt_utils`) | `unique_combination_of_columns`, `expression_is_true`, `accepted_range` |
 | Custom generic | `hour_completeness`: fails for every hour without events inside the loaded range (a lost archive file) |
-| Singular | Reconciliations: `fct_events` against staging per event type, hourly activity against the event count, `fct_pull_requests` against staging |
+| Singular | Reconciliations: `fct_events` against staging per event type, hourly activity against the event count, `fct_pull_requests` against staging; the name history has one current row per repository and no overlapping periods |
 | Unit tests | Pull request lifecycle (merged, merged without an `opened` event, reopened, closed, labels only), bot and tracked flags, repository rename, incremental watermark of `fct_events` |
 | Contracts | Enforced on every mart: columns and types are declared in YAML, and the build fails on a mismatch. Incremental facts use `on_schema_change: fail` |
 
@@ -126,7 +137,7 @@ its resource filter hides tests). The start page is `dbt/models/overview.md`.
 
 Numbers from a default run (621,509 raw events), produced by `make results`. A run from an empty
 volume, including the downloads, takes about 40 seconds on a laptop; `dbt build` alone takes
-about 5 seconds and passes all 110 checks (2 seeds, 16 models, 83 data tests, 9 unit tests).
+about 6 seconds and passes all 121 checks (2 seeds, 17 models, 1 snapshot, 92 data tests, 9 unit tests).
 
 | Schema | Relation | Rows |
 |---|---|---:|
@@ -139,6 +150,8 @@ about 5 seconds and passes all 110 checks (2 seeds, 16 models, 83 data tests, 9 
 | `staging` | `stg_gh__watch_events` | 20,924 |
 | `intermediate` | `int_gh__events_enriched` | 621,509 |
 | `intermediate` | `int_gh__pull_request_lifecycle` | 37,594 |
+| `intermediate` | `int_gh__repo_current_name` | 265,619 |
+| `snapshots` | `snap_repo_names` | 265,619 |
 | `marts` | `dim_actor` | 187,762 |
 | `marts` | `dim_date` | 730 |
 | `marts` | `dim_event_type` | 3 |
@@ -158,50 +171,56 @@ flowchart LR
     n0["gh_events"]
   end
   subgraph seeds
-    n14["event_types"]
-    n15["tracked_repositories"]
+    n18["event_types"]
+    n19["tracked_repositories"]
   end
   subgraph staging
-    n13["stg_gh__events"]
-    n16["stg_gh__watch_events"]
-    n17["stg_gh__pull_request_events"]
-    n18["stg_gh__push_events"]
+    n14["stg_gh__events"]
+    n15["stg_gh__pull_request_events"]
+    n16["stg_gh__push_events"]
+    n17["stg_gh__watch_events"]
   end
   subgraph intermediate
     n1["int_gh__events_enriched"]
     n2["int_gh__pull_request_lifecycle"]
+    n3["int_gh__repo_current_name"]
+  end
+  subgraph snapshots
+    n20["snap_repo_names"]
   end
   subgraph marts
-    n3["dim_actor"]
-    n4["dim_date"]
-    n5["dim_event_type"]
-    n6["dim_repo"]
-    n7["fct_events"]
-    n8["fct_pull_requests"]
-    n9["fct_repo_activity_hourly"]
-    n10["rpt_activity_concentration"]
-    n11["rpt_pr_health"]
-    n12["rpt_repo_attention_hourly"]
+    n4["dim_actor"]
+    n5["dim_date"]
+    n6["dim_event_type"]
+    n7["dim_repo"]
+    n8["fct_events"]
+    n9["fct_pull_requests"]
+    n10["fct_repo_activity_hourly"]
+    n11["rpt_activity_concentration"]
+    n12["rpt_pr_health"]
+    n13["rpt_repo_attention_hourly"]
   end
-  n13 --> n1
-  n15 --> n1
-  n17 --> n2
-  n13 --> n3
-  n14 --> n5
-  n13 --> n6
-  n15 --> n6
-  n1 --> n7
-  n2 --> n8
-  n7 --> n9
-  n7 --> n10
+  n14 --> n1
+  n19 --> n1
+  n15 --> n2
+  n14 --> n3
+  n14 --> n4
+  n18 --> n6
+  n14 --> n7
+  n19 --> n7
+  n1 --> n8
+  n2 --> n9
+  n8 --> n10
   n8 --> n11
-  n6 --> n11
   n9 --> n12
-  n6 --> n12
-  n0 --> n13
-  n13 --> n16
-  n13 --> n17
-  n13 --> n18
+  n7 --> n12
+  n10 --> n13
+  n7 --> n13
+  n0 --> n14
+  n14 --> n15
+  n14 --> n16
+  n14 --> n17
+  n3 --> n20
 ```
 
 ## Project structure
@@ -212,18 +231,19 @@ ingest/
 dbt/
   models/
     staging/         source declaration and staging models
-    intermediate/    events enriched, pull request lifecycle
+    intermediate/    events enriched, pull request lifecycle, current repository name
     marts/core/      dimensions and facts
     marts/reporting/ reporting tables
     overview.md      start page of the dbt documentation site
   seeds/             small reference CSV files
+  snapshots/         repository name history (snap_repo_names)
   tests/             singular tests and the custom generic test
   macros/            json_field, generate_schema_name
   packages.yml       dbt packages (dbt_utils), pinned by package-lock.yml
   dbt_project.yml    project configuration
   profiles.yml       connection to the DuckDB file (no credentials)
 tests/               pytest tests for the loader
-scripts/             up.sh (whole pipeline), demo_failures.sh, results.py
+scripts/             up.sh (whole pipeline), demo_failures.sh, demo_snapshot.sh, results.py
 docs/                data limitations
 Dockerfile           image: Python 3.13 + pinned dependencies
 docker-compose.yml   service (`up` runs scripts/up.sh), bind-mounted code, data volume

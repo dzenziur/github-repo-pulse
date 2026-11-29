@@ -2,7 +2,7 @@
 # New targets go under the matching section and get a line in `help`.
 
 .DEFAULT_GOAL := help
-.PHONY: help up build shell load test dbt dbt-build docs results demo-failures
+.PHONY: help up build shell load test dbt dbt-build docs results demo-failures demo-snapshot
 
 # Loader window (UTC): first hour as YYYY-MM-DD-H and number of hours.
 START ?= 2026-01-15-12
@@ -22,6 +22,7 @@ help:
 	@echo "make docs  - generate and serve the dbt docs on :8080 (data must be loaded)"
 	@echo make results - print row counts and the lineage diagram of the last build
 	@echo make demo-failures - break a copy of the data and show the tests failing
+	@echo make demo-snapshot - build the repository name history in two steps on a copy
 
 up:
 	docker compose up
@@ -52,3 +53,6 @@ results:
 
 demo-failures:
 	docker compose run --rm app sh scripts/demo_failures.sh
+
+demo-snapshot:
+	docker compose run --rm app sh scripts/demo_snapshot.sh

@@ -28,6 +28,23 @@ models:
       - name: _loaded_at
         description: When the event was loaded into DuckDB.
 
+  - name: int_gh__repo_current_name
+    description: One row per repository with its current name and when that name first appeared. The input of the snapshot snap_repo_names.
+    columns:
+      - name: repo_id
+        description: Id of the repository.
+        data_tests:
+          - unique
+          - not_null
+      - name: repo_name
+        description: Name (owner/name) of the repository in its latest event.
+        data_tests:
+          - not_null
+      - name: name_since
+        description: Start of the latest run of events under this name (event time, UTC).
+        data_tests:
+          - not_null
+
   - name: int_gh__pull_request_lifecycle
     description: One row per pull request, built from its events. Timestamps come from the event that carries each action; a pull request opened before the loaded window has no opened_at.
     columns:

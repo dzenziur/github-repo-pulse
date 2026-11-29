@@ -13,17 +13,17 @@ import duckdb
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 MANIFEST = Path(os.environ.get("DBT_ENGINE_PROJECT_DIR", "/app/dbt")) / "target" / "manifest.json"
 
-LAYERS = ["raw", "seeds", "staging", "intermediate", "marts"]
+LAYERS = ["raw", "seeds", "staging", "intermediate", "snapshots", "marts"]
 
 
 def load_nodes():
-    """Sources, seeds and models from the manifest as {unique_id: (schema, name, parents)}."""
+    """Sources, seeds, snapshots and models from the manifest as {unique_id: (schema, name, parents)}."""
     manifest = json.loads(MANIFEST.read_text())
     nodes = {}
     for uid, node in manifest["sources"].items():
         nodes[uid] = (node["schema"], node["identifier"], [])
     for uid, node in manifest["nodes"].items():
-        if node["resource_type"] in ("model", "seed"):
+        if node["resource_type"] in ("model", "seed", "snapshot"):
             parents = node.get("depends_on", {}).get("nodes", [])
             nodes[uid] = (node["schema"], node["name"], parents)
     return nodes
