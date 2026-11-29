@@ -2,7 +2,7 @@
 # New targets go under the matching section and get a line in `help`.
 
 .DEFAULT_GOAL := help
-.PHONY: help up build shell load test dbt dbt-build docs results export demo-failures demo-snapshot
+.PHONY: help up down build shell load test dbt dbt-build docs results export demo-failures demo-snapshot
 
 # Loader window (UTC): first hour as YYYY-MM-DD-H and number of hours.
 START ?= 2026-01-15-12
@@ -12,6 +12,7 @@ help:
 	@echo Usage: make TARGET
 	@echo make up    - load, build, test and export, then serve the docs on :8080
 	@echo "                and the dashboard on :3000 (same as docker compose up; START and HOURS apply)"
+	@echo "make down  - stop and remove the containers (the data volume is kept)"
 	@echo make build - build the Docker image
 	@echo make shell - open a shell in the container
 	@echo make load  - download GH Archive files and load raw.gh_events
@@ -27,6 +28,9 @@ help:
 
 up:
 	docker compose up
+
+down:
+	docker compose down --remove-orphans
 
 build:
 	docker compose build

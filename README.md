@@ -38,6 +38,7 @@ The individual steps are available as separate commands:
 
 ```bash
 make help      # list available commands
+make down      # stop and remove the containers (the data volume is kept)
 make build     # build the Docker images
 make shell     # open a shell in the container
 make load      # download GH Archive files and load them into DuckDB
