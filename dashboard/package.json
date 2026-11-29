@@ -1,0 +1,17 @@
+{
+  "name": "github-repo-pulse-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "observable build",
+    "dev": "observable preview --host 0.0.0.0 --port 3000",
+    "serve": "http-server dist -p 3000 -a 0.0.0.0 -s"
+  },
+  "dependencies": {
+    "@observablehq/framework": "1.13.4",
+    "http-server": "14.1.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
