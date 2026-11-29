@@ -75,6 +75,44 @@ models:
         data_type: double
         description: Median hours from opened to merged, for pull requests opened and merged inside the window.
 
+  - name: rpt_hourly_activity
+    description: Activity per hour and event type across all repositories, with the number of repositories and actors involved and the events that came from bots.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_hour, event_type]
+    columns:
+      - name: event_hour
+        data_type: timestamp
+        description: Start of the hour.
+        data_tests:
+          - not_null
+      - name: event_type
+        data_type: varchar
+        description: Event type.
+        data_tests:
+          - not_null
+      - name: events
+        data_type: bigint
+        description: Events of this type in the hour.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: distinct_repos
+        data_type: bigint
+        description: Repositories with at least one event of this type in the hour.
+      - name: distinct_actors
+        data_type: bigint
+        description: Actors with at least one event of this type in the hour.
+      - name: bot_events
+        data_type: bigint
+        description: Events triggered by accounts with a [bot] suffix.
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "<= events"
+
   - name: rpt_activity_concentration
     description: Share of all events of a type that comes from the 10, 100 and 1000 busiest repositories.
     data_tests:

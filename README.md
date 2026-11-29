@@ -79,7 +79,7 @@ The dbt project lives in `dbt/` and reads `raw.gh_events`. Any dbt command can b
 | Snapshot | `snapshots` | `snap_repo_names` |
 | Dimensions | `marts` | `dim_repo`, `dim_actor`, `dim_date`, `dim_event_type` |
 | Facts | `marts` | `fct_events` (incremental, delete+insert), `fct_pull_requests` (incremental, merge), `fct_repo_activity_hourly` |
-| Reporting | `marts` | `rpt_repo_attention_hourly`, `rpt_pr_health`, `rpt_activity_concentration` |
+| Reporting | `marts` | `rpt_repo_attention_hourly`, `rpt_pr_health`, `rpt_activity_concentration`, `rpt_hourly_activity` |
 
 Staging and intermediate models are views; dimensions, `fct_repo_activity_hourly` and reporting
 models are tables. JSON fields are extracted by the `json_field` macro. The pull request
@@ -87,13 +87,14 @@ lifecycle is derived from event timestamps with window functions, because the so
 merge time. Every model and column has a description, and keys and categorical columns are
 covered by tests (see Data quality).
 
-The reporting models answer three questions:
+The reporting models answer four questions:
 
 | Model | Question |
 |---|---|
 | `rpt_repo_attention_hourly` | Which repositories received the most stars in each hour (top 20, variable `top_n`), and how did their rank change from the previous hour? |
 | `rpt_pr_health` | How many pull requests does each repository merge, close without merging or leave open, and what is its merge rate? Median hours to merge counts only pull requests opened and merged inside the window. Repositories with fewer than 5 pull requests (variable `min_pull_requests`) are left out. |
 | `rpt_activity_concentration` | For each event type, what share of its events comes from the 10, 100 and 1000 busiest repositories? |
+| `rpt_hourly_activity` | How many events of each type happened in each hour, in how many repositories, by how many actors, and how many came from bots? |
 
 The two incremental facts read only rows loaded since the last run (`_loaded_at` watermark), so
 `make dbt-build` after a new `make load` does not reprocess old data.
@@ -109,14 +110,14 @@ after each and prints the repositories whose name changed in between. Snapshots 
 
 ## Data quality
 
-`make dbt-build` runs 92 data tests and 9 unit tests next to the models.
+`make dbt-build` runs 98 data tests and 9 unit tests next to the models.
 
 | Kind | What it covers |
 |---|---|
 | Generic (built in) | `unique`, `not_null`, `accepted_values`, `relationships` on sources, staging, dimensions and facts |
 | Generic (`dbt_utils`) | `unique_combination_of_columns`, `expression_is_true`, `accepted_range` |
 | Custom generic | `hour_completeness`: fails for every hour without events inside the loaded range (a lost archive file) |
-| Singular | Reconciliations: `fct_events` against staging per event type, hourly activity against the event count, `fct_pull_requests` against staging; the name history has one current row per repository and no overlapping periods |
+| Singular | Reconciliations: `fct_events` against staging per event type, hourly activity against the event count, `fct_pull_requests` against staging, the hourly report against the event count; the name history has one current row per repository and no overlapping periods |
 | Unit tests | Pull request lifecycle (merged, merged without an `opened` event, reopened, closed, labels only), bot and tracked flags, repository rename, incremental watermark of `fct_events` |
 | Contracts | Enforced on every mart: columns and types are declared in YAML, and the build fails on a mismatch. Incremental facts use `on_schema_change: fail` |
 
@@ -137,7 +138,7 @@ its resource filter hides tests). The start page is `dbt/models/overview.md`.
 
 Numbers from a default run (621,509 raw events), produced by `make results`. A run from an empty
 volume, including the downloads, takes about 40 seconds on a laptop; `dbt build` alone takes
-about 6 seconds and passes all 121 checks (2 seeds, 17 models, 1 snapshot, 92 data tests, 9 unit tests).
+about 6 seconds and passes all 128 checks (2 seeds, 18 models, 1 snapshot, 98 data tests, 9 unit tests).
 
 | Schema | Relation | Rows |
 |---|---|---:|
@@ -160,6 +161,7 @@ about 6 seconds and passes all 121 checks (2 seeds, 17 models, 1 snapshot, 92 da
 | `marts` | `fct_pull_requests` | 37,594 |
 | `marts` | `fct_repo_activity_hourly` | 371,808 |
 | `marts` | `rpt_activity_concentration` | 9 |
+| `marts` | `rpt_hourly_activity` | 18 |
 | `marts` | `rpt_pr_health` | 747 |
 | `marts` | `rpt_repo_attention_hourly` | 169 |
 
@@ -199,6 +201,7 @@ flowchart LR
     n11["rpt_activity_concentration"]
     n12["rpt_pr_health"]
     n13["rpt_repo_attention_hourly"]
+    n21["rpt_hourly_activity"]
   end
   n14 --> n1
   n19 --> n1
@@ -221,6 +224,7 @@ flowchart LR
   n14 --> n16
   n14 --> n17
   n3 --> n20
+  n8 --> n21
 ```
 
 ## Project structure
